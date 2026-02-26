@@ -1,0 +1,75 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  ADMIN
+  AMBASSADOR
+}
+
+enum Tier {
+  BRONZE // 1-3 Referrals
+  SILVER // 4-6 Referrals
+  GOLD // 7-10 Referrals
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String // Akan di-hash dengan bcryptjs
+  name      String
+  role      Role     @default(AMBASSADOR)
+  points    Int      @default(0) // 1 point = 1 property terjual
+  tier      Tier     @default(BRONZE)
+  createdAt DateTime @default(now())
+
+  clicks Click[]
+  leads  Lead[]
+}
+
+model Property {
+  id        String   @id @default(uuid())
+  title     String
+  slug      String   @unique
+  url       String // URL asli referensi ke harcourtspurbabali.com
+  thumbnail String?
+  createdAt DateTime @default(now())
+}
+
+model Click {
+  id        String   @id @default(uuid())
+  ipAddress String
+  userId    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Memastikan 1 IP hanya dihitung 1 kali per user dalam waktu tertentu (logika di API)
+  @@index([ipAddress, userId])
+}
+
+model Lead {
+  id          String   @id @default(uuid())
+  name        String
+  email       String
+  phone       String?
+  propertyUrl String? // URL form properti yang diisi lead
+  status      String   @default("PENDING") // PENDING, SUCCESS (diubah Admin)
+  userId      String // Ambassador ID
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
